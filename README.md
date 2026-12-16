@@ -25,3 +25,15 @@ Gera certificado iOS e assina apps pelo GitHub Actions, sem precisar de Mac para
 5. Coloque o projeto Xcode neste repo e rode **3 - Build e assinar IPA**, preenchendo os campos.
 
 Runners macOS custam 10x os minutos do Linux em repos privados; os workflows 1 e 2 rodam em Linux.
+
+## a-Shell: baixar .ipa direto no iPhone
+
+No a-Shell (ou a-Shell mini):
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/vtcaua2014-dev/ios-cert/main/ashell/ipa.sh | sh -s -- "https://site.com/app.ipa"
+```
+
+- Salva em `Arquivos > a-Shell > ipa` e abre a folha de compartilhar (AltStore, Sideloadly, TrollStore, Salvar em Arquivos).
+- Para enviar o link direto a um instalador: `... | sh -s -- "LINK" --app altstore` (ou `sidestore`, `trollstore`).
+- Confere se o arquivo é mesmo um `.ipa` (recusa páginas HTML e links expirados) e retoma o download se o app for fechado.
