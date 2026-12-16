@@ -7,11 +7,23 @@ name: 2 - Gerar .p12
 on:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   p12:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      # Este repo usa hash SHA-256, que o actions/checkout não suporta.
+      # Por isso o .cer é baixado direto pela API.
+      - name: Baixar certs/ios.cer
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api -H "Accept: application/vnd.github.raw" \
+            "repos/${{ github.repository }}/contents/certs/ios.cer?ref=${{ github.sha }}" \
+            > certs.cer || { echo "::error::Falta certs/ios.cer no repositório"; exit 1; }
+          mkdir -p certs && mv certs.cer certs/ios.cer
 
       - name: Montar .p12
         env:
