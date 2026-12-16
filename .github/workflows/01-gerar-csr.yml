@@ -1,0 +1,49 @@
+name: 1 - Gerar chave e CSR
+
+on:
+  workflow_dispatch:
+    inputs:
+      email:
+        description: E-mail da conta Apple Developer
+        required: true
+      nome:
+        description: Nome comum (CN) do certificado
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  csr:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Exigir repositório privado
+        if: github.event.repository.private == false
+        run: |
+          echo "::error::Este repositório é público. Deixe-o privado antes de gerar chaves."
+          exit 1
+
+      - uses: actions/checkout@v4
+
+      - name: Gerar chave privada (criptografada) e CSR
+        env:
+          KEY_PASSPHRASE: ${{ secrets.KEY_PASSPHRASE }}
+          EMAIL: ${{ inputs.email }}
+          NOME: ${{ inputs.nome }}
+        run: |
+          test -n "$KEY_PASSPHRASE" || { echo "::error::Crie o secret KEY_PASSPHRASE"; exit 1; }
+          mkdir -p certs
+          openssl genrsa -out "$RUNNER_TEMP/key.pem" 2048
+          openssl req -new -key "$RUNNER_TEMP/key.pem" -out certs/ios.csr \
+            -subj "/emailAddress=$EMAIL/CN=$NOME/C=BR"
+          openssl enc -aes-256-cbc -pbkdf2 -salt -pass env:KEY_PASSPHRASE \
+            -in "$RUNNER_TEMP/key.pem" -out certs/key.pem.enc
+          shred -u "$RUNNER_TEMP/key.pem"
+
+      - name: Salvar no repositório
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add certs/ios.csr certs/key.pem.enc
+          git commit -m "Gerar CSR e chave criptografada"
+          git push

@@ -1,0 +1,44 @@
+name: 2 - Gerar .p12
+
+# Antes de rodar: baixe o .cer no portal da Apple (usando certs/ios.csr)
+# e commite como certs/ios.cer.
+
+on:
+  workflow_dispatch:
+
+jobs:
+  p12:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Exigir repositório privado
+        if: github.event.repository.private == false
+        run: |
+          echo "::error::Este repositório é público."
+          exit 1
+
+      - uses: actions/checkout@v4
+
+      - name: Montar .p12
+        env:
+          KEY_PASSPHRASE: ${{ secrets.KEY_PASSPHRASE }}
+          P12_PASSWORD: ${{ secrets.P12_PASSWORD }}
+        run: |
+          test -f certs/ios.cer || { echo "::error::Falta certs/ios.cer"; exit 1; }
+          test -n "$P12_PASSWORD" || { echo "::error::Crie o secret P12_PASSWORD"; exit 1; }
+          openssl enc -d -aes-256-cbc -pbkdf2 -pass env:KEY_PASSPHRASE \
+            -in certs/key.pem.enc -out "$RUNNER_TEMP/key.pem"
+          openssl x509 -inform DER -in certs/ios.cer -out "$RUNNER_TEMP/cert.pem"
+          # -legacy: o keychain do macOS importa melhor o formato antigo de .p12
+          openssl pkcs12 -export -legacy \
+            -inkey "$RUNNER_TEMP/key.pem" -in "$RUNNER_TEMP/cert.pem" \
+            -out "$RUNNER_TEMP/ios.p12" -passout env:P12_PASSWORD
+          base64 -w0 "$RUNNER_TEMP/ios.p12" > "$RUNNER_TEMP/ios.p12.base64.txt"
+          shred -u "$RUNNER_TEMP/key.pem"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: p12
+          path: |
+            ${{ runner.temp }}/ios.p12
+            ${{ runner.temp }}/ios.p12.base64.txt
+          retention-days: 1

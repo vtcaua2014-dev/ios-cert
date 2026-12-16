@@ -1,0 +1,6 @@
+*.p12
+*.p8
+*.mobileprovision
+*.pem
+!certs/*.enc
+.DS_Store
