@@ -11,20 +11,12 @@ on:
         required: true
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   csr:
     runs-on: ubuntu-latest
     steps:
-      - name: Exigir repositório privado
-        if: github.event.repository.private == false
-        run: |
-          echo "::error::Este repositório é público. Deixe-o privado antes de gerar chaves."
-          exit 1
-
-      - uses: actions/checkout@v4
-
       - name: Gerar chave privada (criptografada) e CSR
         env:
           KEY_PASSPHRASE: ${{ secrets.KEY_PASSPHRASE }}
@@ -32,18 +24,20 @@ jobs:
           NOME: ${{ inputs.nome }}
         run: |
           test -n "$KEY_PASSPHRASE" || { echo "::error::Crie o secret KEY_PASSPHRASE"; exit 1; }
-          mkdir -p certs
+          mkdir -p out
           openssl genrsa -out "$RUNNER_TEMP/key.pem" 2048
-          openssl req -new -key "$RUNNER_TEMP/key.pem" -out certs/ios.csr \
+          openssl req -new -key "$RUNNER_TEMP/key.pem" -out out/ios.csr \
             -subj "/emailAddress=$EMAIL/CN=$NOME/C=BR"
-          openssl enc -aes-256-cbc -pbkdf2 -salt -pass env:KEY_PASSPHRASE \
-            -in "$RUNNER_TEMP/key.pem" -out certs/key.pem.enc
+          openssl enc -aes-256-cbc -pbkdf2 -iter 600000 -salt -pass env:KEY_PASSPHRASE \
+            -in "$RUNNER_TEMP/key.pem" -out out/key.pem.enc
+          base64 -w0 out/key.pem.enc > out/key.pem.enc.base64.txt
           shred -u "$RUNNER_TEMP/key.pem"
+          rm out/key.pem.enc
 
-      - name: Salvar no repositório
-        run: |
-          git config user.name "github-actions"
-          git config user.email "github-actions@users.noreply.github.com"
-          git add certs/ios.csr certs/key.pem.enc
-          git commit -m "Gerar CSR e chave criptografada"
-          git push
+      # Em repo público, artefatos podem ser baixados por qualquer conta do GitHub.
+      # Por isso a chave sai criptografada, com retenção curta, e NÃO é commitada.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: csr-e-chave
+          path: out/
+          retention-days: 1

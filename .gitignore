@@ -2,5 +2,5 @@
 *.p8
 *.mobileprovision
 *.pem
-!certs/*.enc
+*.enc
 .DS_Store
